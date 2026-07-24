@@ -97,7 +97,7 @@ button {
 
 .zoom-controls {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
 }
 
@@ -115,14 +115,24 @@ button {
 
 #patternArea {
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: flex-start;
-    width: 100%;
+    min-width: 100%;
+    width: max-content;
+}
+
+#patternStage {
+    position: relative;
+    flex: 0 0 auto;
+    margin: 0 auto;
 }
 
 #patternScale {
+    position: absolute;
+    left: 0;
+    top: 0;
     display: inline-block;
-    transform-origin: top center;
+    transform-origin: 0 0;
 }
 
 .pattern-row {
@@ -130,6 +140,10 @@ button {
     align-items: center;
     justify-content: center;
     margin-bottom: 3px;
+}
+
+.pattern-row.peyote-offset .bead-row {
+    transform: translateX(12.5px);
 }
 
 .row-label {
@@ -265,7 +279,7 @@ button {
 
 <header>
     <div>Bead Pattern Designer</div>
-    <div class="version-badge">Version 1.0.1 — Stable</div>
+    <div class="version-badge">Version 1.2.0 — Rotation Added</div>
 </header>
 
 <div class="card">
@@ -276,6 +290,7 @@ button {
                 <option value="diamond">Diamond Earring Top</option>
                 <option value="brick">Brick Stitch Fringe</option>
                 <option value="loom">Loom Rectangle</option>
+                <option value="peyote">Peyote Stitch</option>
             </select>
         </div>
 
@@ -303,13 +318,16 @@ button {
         <button onclick="zoomGraph(-0.1)">Zoom -</button>
         <button onclick="resetZoom()">Reset</button>
         <button onclick="zoomGraph(0.1)">Zoom +</button>
+        <button id="rotateBtn" onclick="rotateGraph()">Rotate 90°</button>
     </div>
 </div>
 
 <div class="card">
     <div class="pattern-scroll" id="patternScroll">
         <div id="patternArea">
-            <div id="patternScale"></div>
+            <div id="patternStage">
+                <div id="patternScale"></div>
+            </div>
         </div>
     </div>
 </div>
@@ -337,6 +355,7 @@ let currentTool = "paint";
 let undoStack = [];
 let redoStack = [];
 let graphScale = 0.75;
+let graphRotation = 0;
 let pointerStartX = 0;
 let pointerStartY = 0;
 let pointerMoved = false;
@@ -394,9 +413,9 @@ function makeBead() {
     return bead;
 }
 
-function makeRow(count, labelText) {
+function makeRow(count, labelText, extraClass) {
     const wrap = document.createElement("div");
-    wrap.className = "pattern-row";
+    wrap.className = "pattern-row" + (extraClass ? " " + extraClass : "");
 
     const label = document.createElement("div");
     label.className = "row-label";
@@ -485,6 +504,19 @@ function generatePattern() {
         }
     }
 
+    if (type === "peyote") {
+        if (width < 2) width = 2;
+
+        for (let row = 1; row <= length; row++) {
+            const rowClass = row % 2 === 0 ? "peyote-offset" : "";
+            area.appendChild(makeRow(
+                width,
+                row % 5 === 0 ? String(row) : "",
+                rowClass
+            ));
+        }
+    }
+
     if (type === "loom") {
         for (let row = 1; row <= length; row++) {
             area.appendChild(makeRow(width, row % 5 === 0 ? String(row) : ""));
@@ -492,6 +524,7 @@ function generatePattern() {
     }
 
     updateBeadCount();
+    requestAnimationFrame(applyPatternTransform);
 }
 
 function colorBead(bead) {
@@ -565,6 +598,7 @@ function savePattern() {
         patternType: document.getElementById("patternType").value,
         width: document.getElementById("widthInput").value,
         length: document.getElementById("lengthInput").value,
+        rotation: graphRotation,
         colors: colors
     };
 
@@ -586,6 +620,7 @@ function loadPattern() {
     document.getElementById("patternType").value = data.patternType || "diamond";
     document.getElementById("widthInput").value = data.width || "17";
     document.getElementById("lengthInput").value = data.length || "10";
+    graphRotation = normalizeRotation(Number(data.rotation) || 0);
 
     updateControls();
     generatePattern();
@@ -652,8 +687,53 @@ function setTool(tool) {
     if (tool === "erase") document.getElementById("eraseBtn").classList.add("selected-tool");
 }
 
+function normalizeRotation(rotation) {
+    return ((rotation % 360) + 360) % 360;
+}
+
+function applyPatternTransform() {
+    const pattern = document.getElementById("patternScale");
+    const stage = document.getElementById("patternStage");
+    const rotateBtn = document.getElementById("rotateBtn");
+
+    const width = pattern.offsetWidth;
+    const height = pattern.offsetHeight;
+    const scale = graphScale;
+    const rotation = normalizeRotation(graphRotation);
+
+    let matrix;
+    let stageWidth;
+    let stageHeight;
+
+    if (rotation === 90) {
+        matrix = [0, scale, -scale, 0, height * scale, 0];
+        stageWidth = height * scale;
+        stageHeight = width * scale;
+    } else if (rotation === 180) {
+        matrix = [-scale, 0, 0, -scale, width * scale, height * scale];
+        stageWidth = width * scale;
+        stageHeight = height * scale;
+    } else if (rotation === 270) {
+        matrix = [0, -scale, scale, 0, 0, width * scale];
+        stageWidth = height * scale;
+        stageHeight = width * scale;
+    } else {
+        matrix = [scale, 0, 0, scale, 0, 0];
+        stageWidth = width * scale;
+        stageHeight = height * scale;
+    }
+
+    pattern.style.transform = "matrix(" + matrix.join(",") + ")";
+    stage.style.width = Math.ceil(stageWidth) + "px";
+    stage.style.height = Math.ceil(stageHeight) + "px";
+
+    if (rotateBtn) {
+        rotateBtn.textContent = "Rotate 90° (" + rotation + "°)";
+    }
+}
+
 function applyZoom() {
-    document.getElementById("patternScale").style.transform = "scale(" + graphScale + ")";
+    applyPatternTransform();
 }
 
 function zoomGraph(amount) {
@@ -662,12 +742,18 @@ function zoomGraph(amount) {
     if (graphScale < 0.35) graphScale = 0.35;
     if (graphScale > 2.5) graphScale = 2.5;
 
-    applyZoom();
+    applyPatternTransform();
 }
 
 function resetZoom() {
     graphScale = 1;
-    applyZoom();
+    applyPatternTransform();
+}
+
+function rotateGraph() {
+    graphRotation = normalizeRotation(graphRotation + 90);
+    applyPatternTransform();
+    savePattern();
 }
 
 function getTouchDistance(touches) {
@@ -720,6 +806,10 @@ function updateControls() {
         lengthSection.style.display = "block";
         widthLabel.textContent = "Top Width";
         lengthLabel.textContent = "Fringe Length";
+    } else if (type === "peyote") {
+        lengthSection.style.display = "block";
+        widthLabel.textContent = "Beads Per Row";
+        lengthLabel.textContent = "Rows";
     } else {
         lengthSection.style.display = "block";
         widthLabel.textContent = "Width";
@@ -741,7 +831,7 @@ function handlePatternChange() {
 }
 
 function testExport() {
-    const pattern = document.getElementById("patternScale");
+    const patternStage = document.getElementById("patternStage");
     const beadCount = document.getElementById("beadCount");
 
     const wrapper = document.createElement("div");
@@ -756,7 +846,9 @@ function testExport() {
     title.style.textAlign = "center";
     title.style.margin = "0 0 20px 0";
 
-    const patternClone = pattern.cloneNode(true);
+    applyPatternTransform();
+    const patternClone = patternStage.cloneNode(true);
+    patternClone.style.margin = "0 auto";
 
     const countTitle = document.createElement("h3");
     countTitle.textContent = "Bead Count";
@@ -800,7 +892,7 @@ function refreshApp() {
     window.location.reload(true);
 }
 
-applyZoom();
+applyPatternTransform();
 </script>
 
 </body>
