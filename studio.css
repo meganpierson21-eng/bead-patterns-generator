@@ -1,0 +1,42 @@
+
+/* Bead Studio v2: fresh layout, same pattern engine and local project data. */
+:root{--paper:#fcf8ff;--ink:#322b46;--muted:#756d87;--accent:#7c63ce;--lavender:#eee6ff;--pink:#ffe7f1;--mint:#e4f6ec;--stroke:#e8e1f3;--card-shadow:0 12px 36px rgba(71,47,108,.09)}
+html,body{background:radial-gradient(ellipse at 100% 0%,#ffe0ea 0%,transparent 42%),radial-gradient(ellipse at 0% 35%,#e2f3fc 0%,transparent 40%),var(--paper);color:var(--ink);font-family:ui-rounded,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;scroll-behavior:smooth}
+body{max-width:1200px;margin:auto;padding:0 0 calc(188px + env(safe-area-inset-bottom))!important}
+header{background:transparent;border:0;padding:30px 18px 18px;text-align:left;font-size:clamp(23px,5vw,35px);font-weight:850;letter-spacing:-.9px}
+header:before{content:"🪡";display:inline-grid;place-items:center;background:#fff;border-radius:17px;width:52px;height:52px;vertical-align:middle;margin-right:12px;box-shadow:0 6px 24px rgba(120,90,155,.13)}
+.version-badge{font-size:12px;letter-spacing:0;font-weight:700;color:#79659c;margin-left:68px;margin-top:1px}
+.studio-lede{margin:0 18px 10px;color:var(--muted);font-size:14px;line-height:1.55}
+.card{background:rgba(255,255,255,.9);margin:13px 15px;padding:17px;border:1px solid rgba(255,255,255,.94);border-radius:23px;box-shadow:var(--card-shadow)}
+#projects-card{background:linear-gradient(120deg,#fff,#fff8fd);border-color:#fff}
+h3{font-size:18px;letter-spacing:-.3px}
+label{font-size:12px;font-weight:800;color:#665a80}
+input,select,button{font-family:inherit;border-radius:12px}
+input,select{background:#fff;border:1px solid #dcd3ea;color:var(--ink)}
+button{background:linear-gradient(125deg,#7c64d6,#a273d8);color:white;box-shadow:0 3px 10px #7860aa15;touch-action:manipulation}
+button:active{transform:scale(.98)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #cab8ff;outline-offset:2px}
+.project-help{color:var(--muted);line-height:1.5}
+.project-actions{gap:9px}
+.project-actions button{font-size:13px;border-radius:14px;min-height:48px}
+.project-actions .light{background:#f1ecff;color:#604caf}
+#project-status{background:#f2edff;border-radius:12px;padding:10px;margin-top:12px;color:#645287;font-size:12px}
+details{margin-top:10px}details summary{padding:8px 0;color:#65518d}
+.project-row{padding:12px 0}.project-row button{box-shadow:none;background:#eee9ff;color:#5844aa}.project-row .danger-small{background:#fff0f2;color:#af3b59}
+.studio-steps{display:flex;gap:8px;flex-wrap:wrap;margin:8px 15px 15px}.studio-pill{font-size:12px;font-weight:800;color:#6b5a90;background:#ffffffb3;padding:8px 12px;border-radius:100px;border:1px solid #fff}
+.settings-grid{gap:12px}.settings-grid>div{min-width:0}.settings-grid button{min-height:48px}
+.palette{gap:10px;padding:4px 2px 9px}.swatch{width:38px;height:38px;min-width:38px;border:3px solid #fff;box-shadow:0 0 0 1px #d9d1e8,0 3px 5px #80729422}
+.zoom-controls{gap:7px}.zoom-controls button{padding:10px 4px;font-size:12px;background:#ede9fc;color:#66509c;box-shadow:none}
+.pattern-scroll{height:min(57vh,560px);background:radial-gradient(circle at 50% 50%,#fff,#fbfaff);border:1px solid #e9e2f5;border-radius:18px;padding:20px 90px 80px 20px}
+.bead{border-color:#d2d5df;box-shadow:inset 2px 2px #ffffff90,inset -2px -2px #00000012;cursor:crosshair}
+.row-label{color:#9486a4}.fringe-dot{border-color:#b8aacb}
+.bottom-tools{max-width:1200px;margin:auto;left:0;right:0;background:rgba(255,255,255,.97);border-top:1px solid #e7def2;border-radius:21px 21px 0 0;box-shadow:0 -7px 26px #4a286522;padding:12px 14px calc(10px + env(safe-area-inset-bottom))}
+.tool-grid{grid-template-columns:60px repeat(3,minmax(0,1fr));gap:8px}.tool-grid button{height:44px;font-size:12px;padding:7px 4px}.tool-grid input[type=color]{width:58px;height:44px}
+.tool-grid .full{grid-column:span 2}.tool-grid button:nth-last-child(2){background:#735bbf}.tool-grid button:last-child{background:#a39aac}
+.selected-tool{outline:3px solid #ccb4ff;outline-offset:-2px}.danger{background:#f2dce6;color:#b34162}
+.count-item{background:#f0eafb;border:1px solid #e8dff4}.count-bar{padding:0 0 10px}
+.studio-export{display:flex;gap:8px;flex-wrap:wrap;margin:0 15px 14px}
+.studio-export button{flex:1;min-width:140px;padding:12px 10px;font-size:13px}
+.studio-export .secondary{background:#fff;color:#68529c;border:1px solid #e6dcf7;box-shadow:none}
+#project-list{max-height:355px;overflow:auto}
+@media(min-width:850px){body{padding-bottom:20px!important}.studio-main{display:grid;grid-template-columns:minmax(305px,.85fr) minmax(0,1.5fr);gap:0;align-items:start}.studio-settings{grid-column:1;grid-row:1}.studio-canvas{grid-column:2;grid-row:1 / span 3}.studio-palette{grid-column:1;grid-row:2}.studio-zoom{grid-column:1;grid-row:3}.studio-projects{grid-column:1 / -1}.pattern-scroll{height:610px}.bottom-tools{position:sticky;bottom:0;border-radius:20px;margin:15px;max-width:1170px}}
+@media(max-width:380px){header{padding:20px 12px 12px}.card{margin:10px 9px;padding:13px}.project-actions button{font-size:12px}.zoom-controls button{font-size:11px}.tool-grid{gap:5px}.tool-grid button{font-size:11px}.studio-export{margin:0 9px 14px}}
