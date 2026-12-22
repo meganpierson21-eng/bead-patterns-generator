@@ -1,6 +1,6 @@
 # Bead Studio 🧵
 
-A phone-friendly, offline-capable bead-pattern editor hosted with GitHub Pages.
+A phone-friendly bead-pattern editor hosted with GitHub Pages.
 
 ## Patterns
 - Diamond earring tops
