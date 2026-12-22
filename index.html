@@ -272,6 +272,17 @@ button {
     background: #64748b;
 }
 
+
+/* Named project library */
+.project-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.project-actions button{font-size:14px;min-height:44px;padding:9px 5px}
+.project-actions .light{background:#ebe7ff;color:#5141a1}
+.project-help{font-size:13px;color:#64748b;line-height:1.5}
+#project-status{font-size:13px;color:#6254a4;margin-top:10px;line-height:1.4}
+.project-row{border-top:1px solid #e8e5f2;padding:11px 0;display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.project-info{min-width:110px;flex:1}.project-info b{display:block;overflow-wrap:anywhere}.project-info small{color:#64748b;font-size:11px}
+.project-row button{font-size:12px;padding:7px 9px;background:#ece9ff;color:#4f46a8}
+.project-row .danger-small{background:#fff0f2;color:#aa3451}
 </style>
 </head>
 
@@ -279,9 +290,23 @@ button {
 
 <header>
     <div>Bead Pattern Designer</div>
-    <div class="version-badge">Version 1.2.0 — Rotation Added</div>
+    <div class="version-badge">Version 1.3.0 — Save & Export</div>
 </header>
 
+
+<div class="card">
+  <h3 style="margin:0 0 6px">🧶 My Bead Projects</h3>
+  <p class="project-help">Named projects autosave on this device. Download an editable JSON backup to keep it safe or move it to another device.</p>
+  <div class="project-actions">
+    <button onclick="projectSaveAs()">💾 Save Project As</button>
+    <button class="light" onclick="projectNew()">＋ New Pattern</button>
+    <button onclick="projectDownload()">⬇ Download Backup</button>
+    <button class="light" onclick="document.getElementById('project-import-input').click()">↑ Import Backup</button>
+  </div>
+  <input type="file" accept=".json,application/json" id="project-import-input" style="display:none" onchange="projectImport(event)">
+  <p role="status" aria-live="polite" id="project-status">Existing autosaved work is preserved.</p>
+  <details open><summary style="font-weight:bold;cursor:pointer">My Projects (<span id="project-count">0</span>)</summary><div id="project-list"></div></details>
+</div>
 <div class="card">
     <div class="settings-grid">
         <div>
@@ -363,6 +388,8 @@ let pinchStartDistance = 0;
 let pinchStartScale = 1;
 
 const STORAGE_KEY = "bead-pattern-current-v1";
+const PROJECTS_KEY = "bead-pattern-projects-v1";
+const ACTIVE_PROJECT_KEY = "bead-pattern-active-project-v1";
 
 const paletteColors = [
     "#000000", "#FFFFFF", "#FF0000", "#FFA500", "#FFFF00",
@@ -587,22 +614,147 @@ function redoAction() {
     savePattern();
 }
 
+
+/* Local editable projects. Current scratch autosave remains backward compatible. */
+let projectLibrary=[],activeProjectId=null;
+try {
+  const saved=JSON.parse(localStorage.getItem(PROJECTS_KEY)||"[]");
+  if(Array.isArray(saved))projectLibrary=saved.filter(p=>p&&typeof p.id==="string"&&p.data&&Array.isArray(p.data.colors));
+  activeProjectId=localStorage.getItem(ACTIVE_PROJECT_KEY)||null;
+} catch(e) {}
+if(activeProjectId&&!projectLibrary.some(p=>p.id===activeProjectId))activeProjectId=null;
+function projectMessage(m){const e=document.getElementById("project-status");if(e)e.textContent=m;}
+function projectCapture(){
+  return {patternType:document.getElementById("patternType").value,
+    width:document.getElementById("widthInput").value,length:document.getElementById("lengthInput").value,
+    rotation:graphRotation,colors:Array.from(document.querySelectorAll(".bead"),b=>(b.dataset.color||"#FFFFFF").toUpperCase())};
+}
+function projectCheck(data){
+  if(!data||!["diamond","brick","loom","peyote"].includes(data.patternType))throw Error("Unknown pattern type.");
+  const w=Number(data.width),l=Number(data.length);
+  if(!Number.isInteger(w)||w<1||w>99||!Number.isInteger(l)||l<1||l>200)throw Error("Invalid pattern dimensions.");
+  if(!Array.isArray(data.colors)||data.colors.length>30000||!data.colors.every(c=>typeof c==="string"&&/^#[0-9a-fA-F]{6}$/.test(c)))throw Error("Invalid bead colors.");
+  return {patternType:data.patternType,width:String(w),length:String(l),
+    rotation:normalizeRotation(Number(data.rotation)||0),colors:data.colors.map(c=>c.toUpperCase())};
+}
+function projectStore(){
+  try {
+    localStorage.setItem(PROJECTS_KEY,JSON.stringify(projectLibrary));
+    if(activeProjectId)localStorage.setItem(ACTIVE_PROJECT_KEY,activeProjectId);
+    else localStorage.removeItem(ACTIVE_PROJECT_KEY);
+    projectRender();return true;
+  }catch(e){projectMessage("Storage unavailable or full. Download your project backup now.");return false;}
+}
+function projectApply(data){
+  const d=projectCheck(data);
+  document.getElementById("patternType").value=d.patternType;
+  document.getElementById("widthInput").value=d.width;
+  document.getElementById("lengthInput").value=d.length;
+  graphRotation=d.rotation;updateControls();generatePattern();
+  const beads=document.querySelectorAll(".bead");
+  if(beads.length!==d.colors.length)throw Error("Dimensions don't match saved beads.");
+  beads.forEach((bead,i)=>{bead.dataset.color=d.colors[i];bead.style.backgroundColor=d.colors[i];});
+  undoStack=[];redoStack=[];updateBeadCount();applyPatternTransform();savePattern();
+}
+function projectSaveAs(){
+  const name=prompt("Name this new project:","My Pattern");
+  if(name===null)return;if(!name.trim()){projectMessage("Please enter a project name.");return;}
+  const id="beads-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+  const old=activeProjectId;
+  projectLibrary.push({id,name:name.trim().slice(0,100),updated:Date.now(),data:projectCapture()});
+  activeProjectId=id;
+  if(!projectStore()){activeProjectId=old;projectLibrary.pop();return;}
+  savePattern();projectMessage("Saved "+name.trim()+". Download a backup for safekeeping.");
+}
+function projectOpen(id){
+  const p=projectLibrary.find(p=>p.id===id);if(!p)return;
+  if(!activeProjectId&&!confirm("Opening a project replaces the current draft. Save or back it up first if needed. Continue?"))return;
+  try{
+    const data=projectCheck(p.data);
+    activeProjectId=id;projectApply(data);projectStore();
+    projectMessage("Opened "+p.name+". Changes autosave to this named project.");
+    window.scrollTo({top:0,behavior:"smooth"});
+  }catch(e){projectMessage("Unable to open: "+e.message);}
+}
+function projectNew(){
+  if(!confirm("Start a blank project? Unsaved scratch work will be replaced."))return;
+  activeProjectId=null;undoStack=[];redoStack=[];generatePattern();savePattern();projectStore();
+  projectMessage("Blank draft started. Save it as a named project when ready.");
+}
+function projectDelete(id){
+  const p=projectLibrary.find(p=>p.id===id);
+  if(!p||!confirm("Delete locally saved project "+p.name+"? Download a backup first if needed."))return;
+  projectLibrary=projectLibrary.filter(x=>x.id!==id);
+  if(activeProjectId===id)activeProjectId=null;
+  if(projectStore())projectMessage("Local project deleted. Any downloaded backups remain safe.");
+}
+function projectRename(id){
+  const p=projectLibrary.find(x=>x.id===id);if(!p)return;
+  const n=prompt("Rename project:",p.name);if(n===null||!n.trim())return;
+  p.name=n.trim().slice(0,100);p.updated=Date.now();projectStore();
+}
+function projectRender(){
+  const root=document.getElementById("project-list"),num=document.getElementById("project-count");
+  if(!root||!num)return;root.replaceChildren();num.textContent=String(projectLibrary.length);
+  if(!projectLibrary.length){const p=document.createElement("p");p.className="project-help";p.textContent="No named projects yet. Your original autosave is still available.";root.append(p);return;}
+  projectLibrary.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).forEach(p=>{
+    const row=document.createElement("div");row.className="project-row";
+    const info=document.createElement("div");info.className="project-info";
+    const name=document.createElement("b");name.textContent=(p.id===activeProjectId?"● ":"")+p.name;
+    const when=document.createElement("small");when.textContent="Edited "+new Date(p.updated||Date.now()).toLocaleDateString();info.append(name,when);row.append(info);
+    [["Open",()=>projectOpen(p.id)],["Download",()=>projectDownload(p.id)],["Rename",()=>projectRename(p.id)],["Delete",()=>projectDelete(p.id)]].forEach(([label,fn])=>{
+      const btn=document.createElement("button");btn.type="button";btn.textContent=label;
+      if(label==="Delete")btn.className="danger-small";btn.onclick=fn;row.append(btn);
+    });root.append(row);
+  });
+}
+function projectFilename(name){return (name||"bead-pattern").replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,60)||"bead-pattern";}
+async function projectDownload(id){
+  const p=id?projectLibrary.find(x=>x.id===id):projectLibrary.find(x=>x.id===activeProjectId);
+  if(id&&!p){projectMessage("Could not find that project.");return;}
+  const name=p?p.name:"Bead Pattern";
+  const data=id?p.data:projectCapture();
+  let content;try{content=JSON.stringify({format:"bead-pattern-designer",version:1,name,exportedAt:new Date().toISOString(),data:projectCheck(data)},null,2);}
+  catch(e){projectMessage("Cannot export: "+e.message);return;}
+  const filename=projectFilename(name)+".beads.json";
+  const blob=new Blob([content],{type:"application/json"});
+  try{
+    const file=new File([blob],filename,{type:"application/json"});
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:name+" project"});projectMessage("Backup shared. Choose Save to Files on iPhone.");return;}
+      catch(e){if(e.name==="AbortError"){projectMessage("Sharing canceled.");return;}}
+    }
+  }catch(e){}
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  projectMessage("Backup download requested: "+filename+". Keep it safe.");
+}
+async function projectImport(event){
+  const input=event.target,file=input.files&&input.files[0];if(!file)return;
+  try{
+    if(file.size>5*1024*1024)throw Error("File exceeds 5 MB.");
+    const obj=JSON.parse(await file.text());
+    const data=projectCheck(obj.format==="bead-pattern-designer"?obj.data:obj);
+    const name=String(obj.name||file.name.replace(/\.beads\.json$|\.json$/i,"")||"Imported Pattern").slice(0,100);
+    if(!confirm("Import "+name+"? This replaces the open canvas with a new saved project."))return;
+    const old=activeProjectId,id="beads-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);
+    projectLibrary.push({id,name,updated:Date.now(),data});
+    activeProjectId=id;
+    if(!projectStore()){activeProjectId=old;projectLibrary.pop();return;}
+    projectApply(data);projectRender();projectMessage("Imported "+name+". Ready to edit.");
+  }catch(e){projectMessage("Import failed: "+e.message);}
+  finally{input.value="";}
+}
+
 function savePattern() {
-    const colors = [];
-
-    document.querySelectorAll(".bead").forEach(function(bead) {
-        colors.push(bead.dataset.color || "#FFFFFF");
-    });
-
-    const data = {
-        patternType: document.getElementById("patternType").value,
-        width: document.getElementById("widthInput").value,
-        length: document.getElementById("lengthInput").value,
-        rotation: graphRotation,
-        colors: colors
-    };
-
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  const data=projectCapture();
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));}
+  catch(e){projectMessage("Autosave unavailable. Download a backup now.");return;}
+  if(activeProjectId){
+    const p=projectLibrary.find(p=>p.id===activeProjectId);
+    if(p){p.data=data;p.updated=Date.now();projectStore();}
+  }
 }
 
 function loadPattern() {
@@ -644,8 +796,8 @@ function clearPattern() {
         bead.dataset.color = "#FFFFFF";
     });
 
-    localStorage.removeItem(STORAGE_KEY);
     updateBeadCount();
+    savePattern();
 }
 
 function updateBeadCount() {
@@ -882,6 +1034,7 @@ updateControls();
 if (!loadPattern()) {
     generatePattern();
 }
+projectRender();
 
 function refreshApp() {
     if ('caches' in window) {
