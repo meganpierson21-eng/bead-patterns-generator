@@ -290,7 +290,7 @@ button {
 <body>
 
 <header>
-    <div>Bead Pattern Designer</div>
+    <div>Bead Studio</div>
     <div class="version-badge">Version 2.0 · Your creative workspace</div>
 </header>
 <p class="studio-lede">Design, save, and share your beadwork — without losing a single bead. ✨</p>
@@ -646,15 +646,22 @@ function projectCheck(data){
   const w=Number(data.width),l=Number(data.length);
   if(!Number.isInteger(w)||w<1||w>99||!Number.isInteger(l)||l<1||l>200)throw Error("Invalid pattern dimensions.");
   if(!Array.isArray(data.colors)||data.colors.length>30000||!data.colors.every(c=>typeof c==="string"&&/^#[0-9a-fA-F]{6}$/.test(c)))throw Error("Invalid bead colors.");
+  if(data.patternType==="diamond"&&(w<3||w%2===0))throw Error("Diamond width must be odd and at least 3 beads.");
+  if(["brick","peyote"].includes(data.patternType)&&w<2)throw Error("This stitch type needs at least 2 beads per row.");
+  let expected;
+  if(data.patternType==="diamond")expected=w*w+3;
+  else if(data.patternType==="brick")expected=(w*(w+1)/2-1)+w*l;
+  else expected=w*l;
+  if(data.colors.length!==expected)throw Error("Bead count does not match the pattern dimensions.");
   return {patternType:data.patternType,width:String(w),length:String(l),
     rotation:normalizeRotation(Number(data.rotation)||0),colors:data.colors.map(c=>c.toUpperCase())};
 }
-function projectStore(){
+function projectStore(redraw=true){
   try {
     localStorage.setItem(PROJECTS_KEY,JSON.stringify(projectLibrary));
     if(activeProjectId)localStorage.setItem(ACTIVE_PROJECT_KEY,activeProjectId);
     else localStorage.removeItem(ACTIVE_PROJECT_KEY);
-    projectRender();return true;
+    if(redraw)projectRender();return true;
   }catch(e){projectMessage("Storage unavailable or full. Download your project backup now.");return false;}
 }
 function projectApply(data){
@@ -765,7 +772,7 @@ function savePattern() {
   catch(e){projectMessage("Autosave unavailable. Download a backup now.");return;}
   if(activeProjectId){
     const p=projectLibrary.find(p=>p.id===activeProjectId);
-    if(p){p.data=data;p.updated=Date.now();projectStore();}
+    if(p){p.data=data;p.updated=Date.now();projectStore(false);}
   }
 }
 
