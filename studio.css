@@ -50,3 +50,6 @@ details{margin-top:10px}details summary{padding:8px 0;color:#65518d}
 #panBtn{background:#f2ecff;color:#5e49a5;box-shadow:none}
 #panBtn.selected-tool{background:#7c64d6;color:#fff}
 .bead{touch-action:none;-webkit-user-select:none;user-select:none}
+
+/* Native one-finger scrolling must also be allowed on bead targets in Pan mode. */
+#patternScroll.studio-pan .bead{touch-action:pan-x pan-y}
