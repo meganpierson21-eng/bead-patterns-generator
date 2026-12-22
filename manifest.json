@@ -1,9 +1,10 @@
 {
-  "name": "Bead Pattern Designer",
+  "name": "Bead Studio — Pattern Designer",
   "short_name": "Beads",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
-  "orientation": "portrait"
+  "background_color": "#fcf8ff",
+  "theme_color": "#7c63ce",
+  "orientation": "portrait",
+  "description": "Design, save and export editable bead patterns on your phone or desktop."
 }
