@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Bead Pattern Designer</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<title>Bead Studio — Pattern Designer</title>
+
 
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#4f46e5">
@@ -284,30 +284,35 @@ button {
 .project-row button{font-size:12px;padding:7px 9px;background:#ece9ff;color:#4f46a8}
 .project-row .danger-small{background:#fff0f2;color:#aa3451}
 </style>
+<link rel="stylesheet" href="studio.css?v=2">
 </head>
 
 <body>
 
 <header>
     <div>Bead Pattern Designer</div>
-    <div class="version-badge">Version 1.3.0 — Save & Export</div>
+    <div class="version-badge">Version 2.0 · Your creative workspace</div>
 </header>
+<p class="studio-lede">Design, save, and share your beadwork — without losing a single bead. ✨</p>
+<div class="studio-steps"><span class="studio-pill">🧶 Four stitch styles</span><span class="studio-pill">💾 Editable project backups</span><span class="studio-pill">🎨 Custom colors</span></div>
 
 
-<div class="card">
-  <h3 style="margin:0 0 6px">🧶 My Bead Projects</h3>
-  <p class="project-help">Named projects autosave on this device. Download an editable JSON backup to keep it safe or move it to another device.</p>
+<div class="card studio-projects" id="projects-card">
+  <h3 style="margin:0 0 6px">🧵 My Projects</h3>
+  <p class="project-help">Named designs autosave in this browser. Download backups to protect or transfer your work between devices. Autosave alone is not a cloud backup.</p>
   <div class="project-actions">
     <button onclick="projectSaveAs()">💾 Save Project As</button>
     <button class="light" onclick="projectNew()">＋ New Pattern</button>
     <button onclick="projectDownload()">⬇ Download Backup</button>
     <button class="light" onclick="document.getElementById('project-import-input').click()">↑ Import Backup</button>
+    <button class="light" style="grid-column:1/-1" onclick="studioDownloadAll()">📦 Back Up All My Projects</button>
   </div>
-  <input type="file" accept=".json,application/json" id="project-import-input" style="display:none" onchange="projectImport(event)">
+  <input type="file" accept=".json,application/json" id="project-import-input" style="display:none" onchange="studioImportBackup(event)">
   <p role="status" aria-live="polite" id="project-status">Existing autosaved work is preserved.</p>
   <details open><summary style="font-weight:bold;cursor:pointer">My Projects (<span id="project-count">0</span>)</summary><div id="project-list"></div></details>
 </div>
-<div class="card">
+<div class="studio-main">
+<div class="card studio-settings">
     <div class="settings-grid">
         <div>
             <label>Pattern Type</label>
@@ -333,12 +338,12 @@ button {
     </div>
 </div>
 
-<div class="card">
+<div class="card studio-palette">
     <label>Palette</label>
     <div class="palette" id="palette"></div>
 </div>
 
-<div class="card">
+<div class="card studio-zoom">
     <div class="zoom-controls">
         <button onclick="zoomGraph(-0.1)">Zoom -</button>
         <button onclick="resetZoom()">Reset</button>
@@ -347,7 +352,9 @@ button {
     </div>
 </div>
 
-<div class="card">
+<div class="card studio-canvas">
+    <h3 style="margin:0 0 10px">✨ Pattern Canvas</h3>
+    <p class="project-help" style="margin-top:0">Tap beads to paint. Pinch or use zoom buttons to inspect your design.</p>
     <div class="pattern-scroll" id="patternScroll">
         <div id="patternArea">
             <div id="patternStage">
@@ -357,6 +364,11 @@ button {
     </div>
 </div>
 
+</div>
+<div class="studio-export">
+ <button type="button" onclick="studioPatternPNG()">🖼 Export printable PNG</button>
+ <button type="button" class="secondary" onclick="projectDownload()">⬇ Download editable project</button>
+</div>
 <div class="bottom-tools">
     <div class="count-bar" id="beadCount"></div>
 
@@ -369,7 +381,7 @@ button {
 <button onclick="undoAction()">Undo</button>
 <button onclick="redoAction()">Redo</button>
 
-<button class="full export-btn" onclick="testExport()">Export</button>
+<button class="full export-btn" onclick="studioPatternPNG()">🖼 Export PNG</button>
 
 <button class="full refresh-btn" onclick="refreshApp()">Refresh App</button>
 </div>
@@ -1047,6 +1059,7 @@ function refreshApp() {
 
 applyPatternTransform();
 </script>
+<script src="studio.js?v=2"></script>
 
 </body>
 </html>
