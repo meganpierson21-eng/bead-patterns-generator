@@ -120,7 +120,7 @@ function studioPatternPNG(){
     ctx.fillStyle="#514b5d";ctx.fillText(String(n),x+22,y);
   });
   canvas.toBlob(blob=>{
-    if(blob)studioBlobDownload(blob,projectFileName(name)+"-pattern.png",name+" printable pattern");
+    if(blob)studioBlobDownload(blob,projectFilename(name)+"-pattern.png",name+" printable pattern");
     else projectMessage("PNG rendering failed. You can still download your editable backup.");
   },"image/png");
 }
