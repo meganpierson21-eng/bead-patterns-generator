@@ -284,14 +284,14 @@ button {
 .project-row button{font-size:12px;padding:7px 9px;background:#ece9ff;color:#4f46a8}
 .project-row .danger-small{background:#fff0f2;color:#aa3451}
 </style>
-<link rel="stylesheet" href="studio.css?v=2">
+<link rel="stylesheet" href="studio.css?v=3">
 </head>
 
 <body>
 
 <header>
     <div>Bead Studio</div>
-    <div class="version-badge">Version 2.0 · Your creative workspace</div>
+    <div class="version-badge">Version 2.1 · Drag to paint</div>
 </header>
 <p class="studio-lede">Design, save, and share your beadwork — without losing a single bead. ✨</p>
 <div class="studio-steps"><span class="studio-pill">🧶 Four stitch styles</span><span class="studio-pill">💾 Editable project backups</span><span class="studio-pill">🎨 Custom colors</span></div>
@@ -354,7 +354,7 @@ button {
 
 <div class="card studio-canvas">
     <h3 style="margin:0 0 10px">✨ Pattern Canvas</h3>
-    <p class="project-help" style="margin-top:0">Tap beads to paint. Pinch or use zoom buttons to inspect your design.</p>
+    <p class="project-help" style="margin-top:0">Tap or drag across beads to paint or erase. Use 🖐 Pan to scroll large patterns; pinch or use Zoom to resize.</p>
     <div class="pattern-scroll" id="patternScroll">
         <div id="patternArea">
             <div id="patternStage">
@@ -376,6 +376,7 @@ button {
     <input type="color" id="colorPicker" value="#000000">
    <button id="paintBtn" class="selected-tool" onclick="setTool('paint')">Paint</button>
 <button id="eraseBtn" onclick="setTool('erase')">Erase</button>
+<button id="panBtn" onclick="setTool('pan')" aria-pressed="false">🖐 Pan</button>
 <button class="danger" onclick="clearPattern()">Clear</button>
 
 <button onclick="undoAction()">Undo</button>
@@ -432,23 +433,7 @@ function makeBead() {
     const bead = document.createElement("div");
     bead.className = "bead";
     bead.dataset.color = "#FFFFFF";
-
-    bead.addEventListener("pointerdown", function(event) {
-        pointerStartX = event.clientX;
-        pointerStartY = event.clientY;
-        pointerMoved = false;
-    });
-
-    bead.addEventListener("pointermove", function(event) {
-        const dx = Math.abs(event.clientX - pointerStartX);
-        const dy = Math.abs(event.clientY - pointerStartY);
-        if (dx > 8 || dy > 8) pointerMoved = true;
-    });
-
-    bead.addEventListener("pointerup", function() {
-        if (!pointerMoved) colorBead(bead);
-    });
-
+    // Centralized gesture handling in studio.js supports tap AND drag painting.
     return bead;
 }
 
@@ -591,41 +576,36 @@ function colorBead(bead) {
 }
 
 function undoAction() {
-    if (undoStack.length === 0) return;
-
+    if (!undoStack.length) return;
     const action = undoStack.pop();
     const beads = document.querySelectorAll(".bead");
-    const bead = beads[action.beadIndex];
-
-    if (!bead) return;
-
-    bead.style.backgroundColor = action.oldColor;
-    bead.dataset.color = action.oldColor;
-
+    const changes = Array.isArray(action.changes) ? action.changes : [action];
+    changes.slice().reverse().forEach(function(change) {
+        const bead = beads[change.beadIndex];
+        if (!bead) return;
+        bead.style.backgroundColor = change.oldColor;
+        bead.dataset.color = change.oldColor;
+    });
     redoStack.push(action);
-
     updateBeadCount();
     savePattern();
 }
 
 function redoAction() {
-    if (redoStack.length === 0) return;
-
+    if (!redoStack.length) return;
     const action = redoStack.pop();
     const beads = document.querySelectorAll(".bead");
-    const bead = beads[action.beadIndex];
-
-    if (!bead) return;
-
-    bead.style.backgroundColor = action.newColor;
-    bead.dataset.color = action.newColor;
-
+    const changes = Array.isArray(action.changes) ? action.changes : [action];
+    changes.forEach(function(change) {
+        const bead = beads[change.beadIndex];
+        if (!bead) return;
+        bead.style.backgroundColor = change.newColor;
+        bead.dataset.color = change.newColor;
+    });
     undoStack.push(action);
-
     updateBeadCount();
     savePattern();
 }
-
 
 /* Local editable projects. Current scratch autosave remains backward compatible. */
 let projectLibrary=[],activeProjectId=null;
@@ -849,13 +829,18 @@ function updateBeadCount() {
 }
 
 function setTool(tool) {
+    if (!["paint", "erase", "pan"].includes(tool)) return;
+    if (typeof studioFinishStroke === "function") studioFinishStroke();
     currentTool = tool;
-
-    document.getElementById("paintBtn").classList.remove("selected-tool");
-    document.getElementById("eraseBtn").classList.remove("selected-tool");
-
-    if (tool === "paint") document.getElementById("paintBtn").classList.add("selected-tool");
-    if (tool === "erase") document.getElementById("eraseBtn").classList.add("selected-tool");
+    ["paintBtn", "eraseBtn", "panBtn"].forEach(function(id) {
+        const button = document.getElementById(id);
+        if (button) {
+            button.classList.toggle("selected-tool", button.id === tool + "Btn");
+            button.setAttribute("aria-pressed", String(button.id === tool + "Btn"));
+        }
+    });
+    const viewport = document.getElementById("patternScroll");
+    if (viewport) viewport.classList.toggle("studio-pan", tool === "pan");
 }
 
 function normalizeRotation(rotation) {
@@ -1055,18 +1040,27 @@ if (!loadPattern()) {
 }
 projectRender();
 
-function refreshApp() {
-    if ('caches' in window) {
-        caches.keys().then(names => {
-            names.forEach(name => caches.delete(name));
-        });
+async function refreshApp() {
+    if (!navigator.onLine) {
+        projectMessage("Connect to the internet before refreshing. Your saved projects are safe.");
+        return;
     }
-    window.location.reload(true);
+    const target = new URL(window.location.href);
+    target.searchParams.set("fresh", String(Date.now()));
+    projectMessage("Checking for the latest Bead Studio…");
+    try {
+        const response = await fetch(target.toString(), {cache:"no-store"});
+        if (!response.ok) throw new Error("Refresh request failed");
+        // Avoid clearing all github.io caches, which could also affect Puzzle Hoard.
+        window.location.replace(target.toString());
+    } catch(e) {
+        projectMessage("Could not get the update right now. Your patterns were not changed.");
+    }
 }
 
 applyPatternTransform();
 </script>
-<script src="studio.js?v=2"></script>
+<script src="studio.js?v=3"></script>
 
 </body>
 </html>
