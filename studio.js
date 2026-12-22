@@ -127,3 +127,127 @@ function studioPatternPNG(){
 function studioPrint(){
   projectMessage("For a printable design, use Export PNG, then print the saved image or save it as a PDF from Files.");
 }
+
+
+/* Bead Studio 2.1: pointer-based paint/erase strokes.
+   Every drag is one undoable action and saves when the finger/mouse is lifted.
+   Uses hit-testing rather than target events, so touch pointer capture does not
+   prevent painting adjacent beads. */
+let studioStroke=null;
+let studioPanGesture=null;
+let studioMultiTouch=false;
+function studioFinishStroke(){
+  const stroke=studioStroke;
+  studioStroke=null;
+  if(!stroke)return;
+  try {
+    if(patternScroll.hasPointerCapture(stroke.pointerId))patternScroll.releasePointerCapture(stroke.pointerId);
+  }catch(e){}
+  if(stroke.changes.length){
+    undoStack.push({changes:stroke.changes});
+    redoStack=[];
+    updateBeadCount();
+    savePattern();
+  }
+}
+function studioFinishPan(){
+  const pan=studioPanGesture;
+  studioPanGesture=null;
+  patternScroll.classList.remove("dragging");
+  if(pan)try{if(patternScroll.hasPointerCapture(pan.pointerId))patternScroll.releasePointerCapture(pan.pointerId);}catch(e){}
+}
+function studioPaintAt(x,y){
+  if(!studioStroke)return;
+  const element=document.elementFromPoint(x,y);
+  const bead=element&&element.closest?element.closest(".bead"):null;
+  if(!bead||!patternScroll.contains(bead))return;
+  const i=studioStroke.indexOf.get(bead);
+  if(i===undefined||studioStroke.seen.has(i))return;
+  studioStroke.seen.add(i);
+  const oldColor=bead.dataset.color||"#FFFFFF";
+  const newColor=studioStroke.color;
+  if(oldColor===newColor)return;
+  bead.dataset.color=newColor;
+  bead.style.backgroundColor=newColor;
+  studioStroke.changes.push({beadIndex:i,oldColor,newColor});
+}
+function studioPaintLine(x1,y1,x2,y2){
+  // Interpolate to avoid leaving gaps during quick finger swipes.
+  const distance=Math.hypot(x2-x1,y2-y1);
+  const gap=Math.max(2,Math.min(5,graphScale*7));
+  const steps=Math.min(350,Math.max(1,Math.ceil(distance/gap)));
+  for(let n=1;n<=steps;n++){
+    const t=n/steps;
+    studioPaintAt(x1+(x2-x1)*t,y1+(y2-y1)*t);
+  }
+}
+(function studioInitializePainting(){
+  const viewport=patternScroll;
+  setTool(currentTool);
+  viewport.addEventListener("pointerdown",function(event){
+    if(event.isPrimary===false)return;
+    if(event.pointerType==="mouse"&&event.button!==0)return;
+    if(currentTool==="pan"){
+      // On iPhone, native touch scrolling is preserved in Pan mode.
+      if(event.pointerType!=="mouse")return;
+      studioFinishStroke();
+      studioFinishPan();
+      studioPanGesture={pointerId:event.pointerId,x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+      viewport.classList.add("dragging");
+      try{viewport.setPointerCapture(event.pointerId);}catch(e){}
+      event.preventDefault();
+      return;
+    }
+    if(studioMultiTouch)return;
+    const bead=event.target&&event.target.closest?event.target.closest(".bead"):null;
+    if(!bead||!viewport.contains(bead))return;
+    studioFinishStroke();
+    const beads=Array.from(document.querySelectorAll(".bead"));
+    studioStroke={
+      pointerId:event.pointerId,
+      color:currentTool==="erase"?"#FFFFFF":document.getElementById("colorPicker").value.toUpperCase(),
+      indexOf:new Map(beads.map((b,i)=>[b,i])),
+      changes:[],seen:new Set(),x:event.clientX,y:event.clientY
+    };
+    try{viewport.setPointerCapture(event.pointerId);}catch(e){}
+    studioPaintAt(event.clientX,event.clientY);
+    event.preventDefault();
+  });
+  viewport.addEventListener("pointermove",function(event){
+    if(studioPanGesture&&studioPanGesture.pointerId===event.pointerId){
+      viewport.scrollLeft=studioPanGesture.left+(studioPanGesture.x-event.clientX);
+      viewport.scrollTop=studioPanGesture.top+(studioPanGesture.y-event.clientY);
+      event.preventDefault();
+      return;
+    }
+    if(!studioStroke||studioStroke.pointerId!==event.pointerId||studioMultiTouch)return;
+    studioPaintLine(studioStroke.x,studioStroke.y,event.clientX,event.clientY);
+    studioStroke.x=event.clientX;
+    studioStroke.y=event.clientY;
+    event.preventDefault();
+  });
+  function endPointer(event){
+    if(studioStroke&&studioStroke.pointerId===event.pointerId){
+      if(event.type==="pointerup"&&!studioMultiTouch)studioPaintLine(studioStroke.x,studioStroke.y,event.clientX,event.clientY);
+      studioFinishStroke();
+    }
+    if(studioPanGesture&&studioPanGesture.pointerId===event.pointerId)studioFinishPan();
+  }
+  viewport.addEventListener("pointerup",endPointer);
+  viewport.addEventListener("pointercancel",endPointer);
+  viewport.addEventListener("lostpointercapture",endPointer);
+  viewport.addEventListener("touchstart",function(event){
+    if(event.touches.length>1){
+      studioFinishStroke();
+      studioMultiTouch=true;
+    }
+  },{passive:true});
+  viewport.addEventListener("touchend",function(event){
+    if(event.touches.length<2)studioMultiTouch=false;
+  },{passive:true});
+  viewport.addEventListener("touchcancel",function(){studioMultiTouch=false;studioFinishStroke();},{passive:true});
+  window.addEventListener("blur",function(){studioFinishStroke();studioFinishPan();});
+  document.addEventListener("visibilitychange",function(){
+    if(document.hidden){studioFinishStroke();studioFinishPan();}
+  });
+})();
