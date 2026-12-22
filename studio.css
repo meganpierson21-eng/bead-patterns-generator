@@ -40,3 +40,13 @@ details{margin-top:10px}details summary{padding:8px 0;color:#65518d}
 #project-list{max-height:355px;overflow:auto}
 @media(min-width:850px){body{padding-bottom:20px!important}.studio-main{display:grid;grid-template-columns:minmax(305px,.85fr) minmax(0,1.5fr);gap:0;align-items:start}.studio-settings{grid-column:1;grid-row:1}.studio-canvas{grid-column:2;grid-row:1 / span 3}.studio-palette{grid-column:1;grid-row:2}.studio-zoom{grid-column:1;grid-row:3}.studio-projects{grid-column:1 / -1}.pattern-scroll{height:610px}.bottom-tools{position:sticky;bottom:0;border-radius:20px;margin:15px;max-width:1170px}}
 @media(max-width:380px){header{padding:20px 12px 12px}.card{margin:10px 9px;padding:13px}.project-actions button{font-size:12px}.zoom-controls button{font-size:11px}.tool-grid{gap:5px}.tool-grid button{font-size:11px}.studio-export{margin:0 9px 14px}}
+
+/* Paint with one finger, pan/scroll with the hand tool. */
+#patternScroll:not(.studio-pan){touch-action:none;overscroll-behavior:contain}
+#patternScroll.studio-pan{touch-action:pan-x pan-y;cursor:grab}
+#patternScroll.studio-pan .bead{cursor:grab}
+#patternScroll.studio-pan.dragging{cursor:grabbing}
+#patternScroll.studio-pan.dragging .bead{cursor:grabbing}
+#panBtn{background:#f2ecff;color:#5e49a5;box-shadow:none}
+#panBtn.selected-tool{background:#7c64d6;color:#fff}
+.bead{touch-action:none;-webkit-user-select:none;user-select:none}
