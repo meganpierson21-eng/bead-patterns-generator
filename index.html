@@ -283,6 +283,24 @@ button {
 .project-info{min-width:110px;flex:1}.project-info b{display:block;overflow-wrap:anywhere}.project-info small{color:#64748b;font-size:11px}
 .project-row button{font-size:12px;padding:7px 9px;background:#ece9ff;color:#4f46a8}
 .project-row .danger-small{background:#fff0f2;color:#aa3451}
+/* Tubular peyote: the starter ring is in stringing order; the turns below are unrolled at the seam. */
+.tubular-mode-info{grid-column:1/-1;background:#f4efff;border-radius:12px;padding:10px;margin:0;font-size:12px;color:#67578b;line-height:1.45}
+.tubular-chart .pattern-row{justify-content:flex-start}
+.tubular-chart .tubular-start{padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed #d9cce9}
+.tubular-chart .tubular-turn .bead-row{position:relative;display:block;height:22px;flex-shrink:0}
+.tubular-chart .tubular-turn .bead{position:absolute;top:0}
+.tubular-chart .row-label{font-size:11px;cursor:pointer}
+.tubular-tools{margin-top:16px;border-top:1px solid #ebe5f4;padding-top:14px;min-width:0}
+.tubular-tools h4{margin:0 0 5px;font-size:16px;color:#4d3e70}
+.tubular-tools canvas{width:100%;max-width:440px;height:auto;display:block;margin:8px auto;border:1px solid #e5dcef;border-radius:15px;background:#fbf9ff;touch-action:pan-y}
+.tubular-range{display:flex;align-items:center;gap:10px;margin:8px 0}
+.tubular-range label{margin:0;flex:0 0 74px}
+.tubular-range input[type=range]{padding:0;min-width:0;flex:1;accent-color:#7c63ce}
+.tubular-range output{min-width:40px;text-align:right;font-size:12px;color:#756d87}
+.tubular-tools .tubular-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.tubular-actions button{font-size:12px;background:#eee9ff;color:#5e49a5;padding:10px;flex:1}
+#tubularSequence{font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f8f5ff;padding:10px;border-radius:12px;user-select:text;-webkit-user-select:text}
+[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="studio.css?v=3">
 </head>
@@ -291,10 +309,10 @@ button {
 
 <header>
     <div>Bead Studio</div>
-    <div class="version-badge">Version 2.1 · Drag to paint</div>
+    <div class="version-badge">Version 2.2 · Tubular peyote</div>
 </header>
 <p class="studio-lede">Design, save, and share your beadwork — without losing a single bead. ✨</p>
-<div class="studio-steps"><span class="studio-pill">🧶 Four stitch styles</span><span class="studio-pill">💾 Editable project backups</span><span class="studio-pill">🎨 Custom colors</span></div>
+<div class="studio-steps"><span class="studio-pill">🧶 Five stitch styles</span><span class="studio-pill">💾 Editable project backups</span><span class="studio-pill">🎨 Custom colors</span></div>
 
 
 <div class="card studio-projects" id="projects-card">
@@ -321,6 +339,7 @@ button {
                 <option value="brick">Brick Stitch Fringe</option>
                 <option value="loom">Loom Rectangle</option>
                 <option value="peyote">Peyote Stitch</option>
+                <option value="tubular">Tubular Peyote</option>
             </select>
         </div>
 
@@ -333,6 +352,7 @@ button {
             <label id="lengthLabel">Length</label>
             <input id="lengthInput" class="full" type="number" value="10" min="1" max="200">
         </div>
+        <p class="tubular-mode-info" id="tubularModeInfo" hidden></p>
 
         <button onclick="handleGenerate()">Generate</button>
     </div>
@@ -362,11 +382,24 @@ button {
             </div>
         </div>
     </div>
+    <section class="tubular-tools" id="tubularTools" hidden>
+      <h4>Rotating rope preview</h4>
+      <p class="project-help" style="margin:0">Preview the tube around a cord. Drag sideways or use the rotation slider. The chart above is unrolled; tap a turn label to fill that whole turn with the active color.</p>
+      <canvas id="tubularPreview" width="360" height="360" aria-label="Rotatable tubular peyote beadwork preview"></canvas>
+      <div class="tubular-range"><label for="tubularAngle">Rotate</label><input id="tubularAngle" type="range" min="0" max="359" value="0" oninput="tubularDrawPreview()"><output id="tubularAngleText">0°</output></div>
+      <div class="tubular-range"><label for="tubularWindow">Scroll rope</label><input id="tubularWindow" type="range" min="0" max="0" value="0" oninput="tubularDrawPreview()"><output id="tubularWindowText">Start</output></div>
+      <p id="tubularPreviewInfo" class="project-help" style="margin:4px 0"></p>
+      <details><summary style="font-weight:bold;cursor:pointer">Stitch sequence in needle order</summary>
+        <p class="project-help">Start with the ring as listed. Each following line lists the beads to add in order, not the ones to pass through. White is an actual bead color in this mode.</p>
+        <div class="tubular-actions"><button type="button" onclick="tubularCopySequence()">Copy stitch sequence</button></div>
+        <pre id="tubularSequence"></pre>
+      </details>
+    </section>
 </div>
 
 </div>
 <div class="studio-export">
- <button type="button" onclick="studioPatternPNG()">🖼 Export printable PNG</button>
+ <button type="button" onclick="exportPatternPNG()">🖼 Export printable PNG</button>
  <button type="button" class="secondary" onclick="projectDownload()">⬇ Download editable project</button>
 </div>
 <div class="bottom-tools">
@@ -382,7 +415,7 @@ button {
 <button onclick="undoAction()">Undo</button>
 <button onclick="redoAction()">Redo</button>
 
-<button class="full export-btn" onclick="studioPatternPNG()">🖼 Export PNG</button>
+<button class="full export-btn" onclick="exportPatternPNG()">🖼 Export PNG</button>
 
 <button class="full refresh-btn" onclick="refreshApp()">Refresh App</button>
 </div>
@@ -481,17 +514,233 @@ function makeFringeGuide(width) {
     return guide;
 }
 
+/* Tubular peyote. Starter colors are saved in stringing order; successive
+   turns follow the actual alternating stitch slots around the cord. */
+let renderedType = null, renderedWidth = null, renderedLength = null;
+const TUBULAR_WINDOW = 16;
+function tubularTurnCount(width, turn){
+    return turn % 2 === 1 ? Math.floor(width/2) : Math.ceil(width/2);
+}
+function tubularBeadTotal(width, turns){
+    return width + Math.floor(turns/2)*width + (turns%2 ? Math.floor(width/2) : 0);
+}
+function tubularRows(width, turns, colors=[]){
+    let index=0;
+    const starter={label:"Start · "+width,turn:0,beads:[]};
+    for(let slot=0;slot<width;slot++)starter.beads.push({slot,color:colors[index++]||"#FFFFFF"});
+    const rows=[starter];
+    for(let turn=1;turn<=turns;turn++){
+        const count=tubularTurnCount(width,turn);
+        const row={label:"Turn "+turn+" · "+count,turn,beads:[]};
+        for(let j=0;j<count;j++){
+            const slot=2*j+(turn%2);
+            row.beads.push({slot,color:colors[index++]||"#FFFFFF"});
+        }
+        rows.push(row);
+    }
+    return rows;
+}
+function tubularFillRow(row){
+    if(currentTool==="pan")return;
+    if(typeof studioFinishStroke==="function")studioFinishStroke();
+    const all=Array.from(document.querySelectorAll(".bead"));
+    const color=currentTool==="erase"?"#FFFFFF":document.getElementById("colorPicker").value.toUpperCase();
+    const changes=[];
+    row.querySelectorAll(".bead").forEach(bead=>{
+        const before=bead.dataset.color||"#FFFFFF";
+        if(before===color)return;
+        changes.push({beadIndex:all.indexOf(bead),oldColor:before,newColor:color});
+        bead.dataset.color=color;bead.style.backgroundColor=color;
+    });
+    if(changes.length){undoStack.push({changes});redoStack=[];updateBeadCount();savePattern();}
+}
+function generateTubular(area,width,turns){
+    const rows=tubularRows(width,turns);
+    const starterW=width*25-3;
+    const chartW=(width-1)*12.5+22;
+    for(const row of rows){
+        const start=row.turn===0;
+        const wrap=makeRow(row.beads.length,row.label,start?"tubular-start":"tubular-turn");
+        wrap.dataset.turn=String(row.turn);
+        wrap.style.width=(92+starterW+4)+"px";
+        const beadRow=wrap.querySelector(".bead-row");
+        if(!start){
+            beadRow.style.width=chartW+"px";
+            beadRow.style.marginLeft=((starterW-chartW)/2)+"px";
+            Array.from(beadRow.children).forEach((bead,i)=>{bead.style.left=(row.beads[i].slot*12.5)+"px";});
+        }
+        const label=wrap.querySelector(".row-label");
+        label.title="Fill this turn with the selected color";
+        label.setAttribute("role","button");label.tabIndex=0;
+        label.onclick=()=>tubularFillRow(wrap);
+        label.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tubularFillRow(wrap);}};
+        Array.from(beadRow.children).forEach((bead,i)=>{
+            bead.dataset.slot=String(row.beads[i].slot);
+            bead.title=(start?"Starter bead ":"Turn "+row.turn+", bead ")+(i+1);
+        });
+        area.appendChild(wrap);
+    }
+    const windowSlider=document.getElementById("tubularWindow");
+    windowSlider.max=String(Math.max(0,turns-TUBULAR_WINDOW));
+    windowSlider.value="0";
+}
+function tubularCurrentRows(){
+    if(renderedType!=="tubular")return [];
+    return tubularRows(renderedWidth,renderedLength,Array.from(document.querySelectorAll("#patternScale .bead"),b=>b.dataset.color||"#FFFFFF"));
+}
+const TUBULAR_NAMES={"#FFFFFF":"White","#000000":"Black","#FF0000":"Red","#0000FF":"Blue","#FFA500":"Orange","#FFFF00":"Yellow","#008000":"Green","#800080":"Purple","#FFC0CB":"Pink","#964B00":"Brown","#40E0D0":"Turquoise","#FFD700":"Gold","#C0C0C0":"Silver","#A9A9A9":"Gray"};
+function tubularRuns(beads){
+    const runs=[];
+    beads.forEach(b=>{
+        const c=b.color.toUpperCase(),last=runs[runs.length-1];
+        if(last&&last.color===c)last.n++;
+        else runs.push({color:c,n:1});
+    });
+    return runs.map(r=>r.n+" "+(TUBULAR_NAMES[r.color]||r.color)).join(", ");
+}
+function tubularUpdate(){
+    if(renderedType!=="tubular")return;
+    const rows=tubularCurrentRows();
+    const odd=renderedWidth%2===1;
+    document.getElementById("tubularModeInfo").textContent=
+        (odd?"Odd-count · continuous spiral, no separate step-up. ":"Even-count · step up after every turn. ")+
+        renderedWidth+" starter beads + "+(tubularBeadTotal(renderedWidth,renderedLength)-renderedWidth)+
+        " added = "+tubularBeadTotal(renderedWidth,renderedLength)+" beads. "+
+        (odd?"Turns alternate "+Math.floor(renderedWidth/2)+" / "+Math.ceil(renderedWidth/2)+".":"Each turn adds "+renderedWidth/2+".");
+    document.getElementById("tubularSequence").textContent=rows.map(r=>r.label+": "+tubularRuns(r.beads)).join("\n");
+    tubularDrawPreview(rows);
+}
+async function tubularCopySequence(){
+    const text=document.getElementById("tubularSequence").textContent;
+    try{
+        await navigator.clipboard.writeText(text);
+        projectMessage("Tubular stitch sequence copied.");
+    }catch(e){
+        const t=document.createElement("textarea");t.value=text;document.body.appendChild(t);t.select();
+        const ok=document.execCommand("copy");t.remove();
+        projectMessage(ok?"Tubular stitch sequence copied.":"Select and copy the sequence manually.");
+    }
+}
+function tubularDrawPreview(inputRows){
+    if(renderedType!=="tubular")return;
+    const rows=Array.isArray(inputRows)?inputRows:tubularCurrentRows();
+    const canvas=document.getElementById("tubularPreview"),ctx=canvas.getContext("2d");
+    if(!ctx)return;
+    const scroll=Number(document.getElementById("tubularWindow").value)||0;
+    const degrees=Number(document.getElementById("tubularAngle").value)||0;
+    const last=Math.min(renderedLength,scroll+TUBULAR_WINDOW);
+    document.getElementById("tubularAngleText").textContent=degrees+"°";
+    document.getElementById("tubularWindowText").textContent=scroll===0?"Start":String(scroll+1);
+    document.getElementById("tubularPreviewInfo").textContent=(scroll===0?"Starter ring + ":"")+"turns "+(scroll+1)+"–"+last+" of "+renderedLength+" · approximate 3D view";
+    const width=renderedWidth,n=last-scroll+(scroll===0?2:0);
+    const br=Math.min(15,133/(width/(2*Math.PI)*1.2+1),300/((Math.max(n,4)+1)*1.45));
+    const radius=width/(2*Math.PI)*br*1.2;
+    const step=br*1.45,angle=degrees*Math.PI/180;
+    const cx=180, y0=(360-(n+1)*step)/2;
+    ctx.clearRect(0,0,360,360);
+    // Cord is visible at the seam and between the round seed beads.
+    const core=ctx.createLinearGradient(cx-radius,0,cx+radius,0);
+    core.addColorStop(0,"#2b303a");core.addColorStop(.5,"#49505d");core.addColorStop(1,"#252833");
+    ctx.fillStyle=core;
+    ctx.fillRect(cx-radius*.85,y0-5,radius*1.7,(n+1)*step+10);
+    const painted=[];
+    function place(bead,level){
+        const a=bead.slot*2*Math.PI/width+angle;
+        const depth=Math.cos(a);
+        if(depth<-.15)return;
+        // An odd-count seam steps gradually along the spiral rather than forming closed even-count rounds.
+        const rise=width%2?bead.slot/width*.55:0;
+        painted.push({x:cx+Math.sin(a)*radius,y:y0+(level+rise)*step,depth,color:bead.color});
+    }
+    if(scroll===0)rows[0].beads.forEach(b=>place(b,b.slot%2===0?1:0));
+    rows.slice(scroll+1,last+1).forEach(r=>r.beads.forEach(b=>place(b,r.turn-scroll+(scroll===0?1:0))));
+    painted.sort((a,b)=>a.depth-b.depth);
+    for(const b of painted){
+        const r=br*(.94+.06*b.depth);
+        ctx.beginPath();ctx.arc(b.x,b.y,r,0,Math.PI*2);ctx.fillStyle=b.color;ctx.fill();
+        ctx.strokeStyle="rgba(38,28,46,.25)";ctx.lineWidth=1;ctx.stroke();
+        const shade=ctx.createRadialGradient(b.x-r*.35,b.y-r*.45,r*.1,b.x,b.y,r);
+        shade.addColorStop(0,"rgba(255,255,255,.67)");shade.addColorStop(.45,"rgba(255,255,255,0)");shade.addColorStop(1,"rgba(0,0,0,.20)");
+        ctx.fillStyle=shade;ctx.fill();
+    }
+}
+function tubularSetupPreview(){
+    const canvas=document.getElementById("tubularPreview");
+    let drag=null;
+    canvas.addEventListener("pointerdown",e=>{
+        drag={id:e.pointerId,x:e.clientX,angle:Number(document.getElementById("tubularAngle").value)};
+        try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+    });
+    canvas.addEventListener("pointermove",e=>{
+        if(!drag||e.pointerId!==drag.id)return;
+        document.getElementById("tubularAngle").value=String(((Math.round(drag.angle+(e.clientX-drag.x)*1.5)%360)+360)%360);
+        tubularDrawPreview();
+    });
+    ["pointerup","pointercancel","lostpointercapture"].forEach(n=>canvas.addEventListener(n,()=>{drag=null;}));
+}
+function exportPatternPNG(){
+    if(renderedType!=="tubular"){studioPatternPNG();return;}
+    tubularPatternPNG();
+}
+function tubularPatternPNG(){
+    const rows=tubularCurrentRows(),w=renderedWidth;
+    if(!rows.length)return;
+    const counts={};rows.forEach(row=>row.beads.forEach(b=>{counts[b.color]=(counts[b.color]||0)+1;}));
+    const diameter=18, pitch=20, labelW=100, rowH=24;
+    const panelW=labelW+w*pitch+16;
+    const maxPanels=Math.max(1,Math.floor(4000/panelW));
+    const panels=Math.max(1,Math.min(maxPanels,Math.ceil(rows.length/36)));
+    const perPanel=Math.ceil(rows.length/panels);
+    const width=Math.max(440,panels*panelW+30);
+    const legendCols=Math.max(1,Math.floor((width-32)/150));
+    const height=110+perPanel*rowH+65+Math.ceil(Object.keys(counts).length/legendCols)*22;
+    const scale=Math.max(.15,Math.min(2,4500/width,4500/height));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+    const ctx=canvas.getContext("2d");if(!ctx){projectMessage("PNG export unavailable.");return;}
+    ctx.scale(scale,scale);ctx.fillStyle="white";ctx.fillRect(0,0,width,height);
+    const active=projectLibrary.find(p=>p.id===activeProjectId),name=active?active.name:"Tubular Peyote";
+    ctx.textBaseline="middle";ctx.fillStyle="#31294a";ctx.font="bold 22px Arial";ctx.fillText(name.slice(0,55),16,24);
+    ctx.font="13px Arial";ctx.fillStyle="#6c617b";
+    ctx.fillText(w+" starter beads · "+renderedLength+" turns · "+(w%2?"odd-count, continuous spiral":"even-count, step up each turn")+" · "+tubularBeadTotal(w,renderedLength)+" total",16,51);
+    ctx.fillText("Start in stringing order; then follow turns top to bottom, left to right, panel to panel.",16,73);
+    rows.forEach((row,i)=>{
+        const col=Math.floor(i/perPanel),ri=i%perPanel,x=16+col*panelW,y=100+ri*rowH;
+        ctx.font="12px Arial";ctx.fillStyle="#665a80";ctx.fillText(row.label,x,y);
+        row.beads.forEach((b,j)=>{
+            const bx=x+labelW+(row.turn===0?j*pitch+(diameter/2):((w-1)*pitch/4)+b.slot*pitch/2+diameter/2);
+            ctx.beginPath();ctx.arc(bx,y,diameter/2,0,Math.PI*2);ctx.fillStyle=b.color;ctx.fill();ctx.strokeStyle="#a59aaf";ctx.lineWidth=.7;ctx.stroke();
+        });
+    });
+    const y=100+perPanel*rowH+14;ctx.font="bold 14px Arial";ctx.fillStyle="#31294a";ctx.fillText("Bead counts (including white)",16,y);
+    ctx.font="12px Arial";
+    for(const [i,[color,n]] of Object.entries(counts).entries()){
+        const label=(TUBULAR_NAMES[color]||color)+": "+n;
+        const x=16+(i%legendCols)*150,cy=y+25+Math.floor(i/legendCols)*22;
+        ctx.beginPath();ctx.arc(x+7,cy,7,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle="#aaa";ctx.stroke();
+        ctx.fillStyle="#31294a";ctx.fillText(label,x+19,cy);
+    }
+    canvas.toBlob(blob=>blob?studioBlobDownload(blob,projectFilename(name)+"-tubular-pattern.png",name+" printable pattern"):projectMessage("PNG rendering failed."),"image/png");
+}
+
 function generatePattern() {
     const area = document.getElementById("patternScale");
     area.innerHTML = "";
 
     const type = document.getElementById("patternType").value;
+    area.classList.toggle("tubular-chart",type==="tubular");
+    document.getElementById("tubularTools").hidden=type!=="tubular";
 
     let width = parseInt(document.getElementById("widthInput").value, 10);
     let length = parseInt(document.getElementById("lengthInput").value, 10);
 
     if (isNaN(width) || width < 1) width = 17;
     if (isNaN(length) || length < 1) length = 10;
+    if(type==="tubular"){
+        width=Math.min(99,Math.max(3,width));
+        length=Math.min(400,Math.max(1,length));
+        generateTubular(area,width,length);
+    }
 
     if (type === "diamond") {
         if (width < 3) width = 3;
@@ -547,6 +796,11 @@ function generatePattern() {
         }
     }
 
+    if(type==="tubular"){
+        document.getElementById("widthInput").value=width;
+        document.getElementById("lengthInput").value=length;
+    }
+    renderedType=type;renderedWidth=width;renderedLength=length;
     updateBeadCount();
     requestAnimationFrame(applyPatternTransform);
 }
@@ -618,19 +872,21 @@ if(activeProjectId&&!projectLibrary.some(p=>p.id===activeProjectId))activeProjec
 function projectMessage(m){const e=document.getElementById("project-status");if(e)e.textContent=m;}
 function projectCapture(){
   return {patternType:document.getElementById("patternType").value,
-    width:document.getElementById("widthInput").value,length:document.getElementById("lengthInput").value,
+    width:renderedType==="tubular"?String(renderedWidth):document.getElementById("widthInput").value,length:renderedType==="tubular"?String(renderedLength):document.getElementById("lengthInput").value,
     rotation:graphRotation,colors:Array.from(document.querySelectorAll(".bead"),b=>(b.dataset.color||"#FFFFFF").toUpperCase())};
 }
 function projectCheck(data){
-  if(!data||!["diamond","brick","loom","peyote"].includes(data.patternType))throw Error("Unknown pattern type.");
+  if(!data||!["diamond","brick","loom","peyote","tubular"].includes(data.patternType))throw Error("Unknown pattern type.");
   const w=Number(data.width),l=Number(data.length);
-  if(!Number.isInteger(w)||w<1||w>99||!Number.isInteger(l)||l<1||l>200)throw Error("Invalid pattern dimensions.");
+  if(!Number.isInteger(w)||w<1||w>99||!Number.isInteger(l)||l<1||l>(data.patternType==="tubular"?400:200))throw Error("Invalid pattern dimensions.");
   if(!Array.isArray(data.colors)||data.colors.length>30000||!data.colors.every(c=>typeof c==="string"&&/^#[0-9a-fA-F]{6}$/.test(c)))throw Error("Invalid bead colors.");
   if(data.patternType==="diamond"&&(w<3||w%2===0))throw Error("Diamond width must be odd and at least 3 beads.");
   if(["brick","peyote"].includes(data.patternType)&&w<2)throw Error("This stitch type needs at least 2 beads per row.");
+  if(data.patternType==="tubular"&&w<3)throw Error("Tubular peyote needs at least 3 starting beads.");
   let expected;
   if(data.patternType==="diamond")expected=w*w+3;
   else if(data.patternType==="brick")expected=(w*(w+1)/2-1)+w*l;
+  else if(data.patternType==="tubular")expected=tubularBeadTotal(w,l);
   else expected=w*l;
   if(data.colors.length!==expected)throw Error("Bead count does not match the pattern dimensions.");
   return {patternType:data.patternType,width:String(w),length:String(l),
@@ -790,6 +1046,17 @@ function loadPattern() {
 }
 
 function clearPattern() {
+    if(renderedType==="tubular"){
+        const changes=[];
+        document.querySelectorAll(".bead").forEach((bead,i)=>{
+            const color=bead.dataset.color||"#FFFFFF";
+            if(color==="#FFFFFF")return;
+            changes.push({beadIndex:i,oldColor:color,newColor:"#FFFFFF"});
+            bead.dataset.color="#FFFFFF";bead.style.backgroundColor="#FFFFFF";
+        });
+        if(changes.length){undoStack.push({changes});redoStack=[];updateBeadCount();savePattern();}
+        return;
+    }
     document.querySelectorAll(".bead").forEach(function(bead) {
         bead.style.backgroundColor = "#FFFFFF";
         bead.dataset.color = "#FFFFFF";
@@ -804,7 +1071,7 @@ function updateBeadCount() {
 
     document.querySelectorAll(".bead").forEach(function(bead) {
         const color = bead.dataset.color;
-        if (!color || color === "#FFFFFF") return;
+        if (!color || (color === "#FFFFFF"&&renderedType!=="tubular")) return;
         counts[color] = (counts[color] || 0) + 1;
     });
 
@@ -826,6 +1093,7 @@ function updateBeadCount() {
         item.appendChild(text);
         container.appendChild(item);
     });
+    if(renderedType==="tubular")tubularUpdate();
 }
 
 function setTool(tool) {
@@ -954,6 +1222,11 @@ function updateControls() {
     const lengthSection = document.getElementById("lengthSection");
     const widthLabel = document.getElementById("widthLabel");
     const lengthLabel = document.getElementById("lengthLabel");
+    const widthInput = document.getElementById("widthInput");
+    const lengthInput = document.getElementById("lengthInput");
+    document.getElementById("tubularModeInfo").hidden=type!=="tubular";
+    widthInput.min=type==="tubular"?3:1;
+    lengthInput.max=type==="tubular"?400:200;
 
     if (type === "diamond") {
         lengthSection.style.display = "none";
@@ -966,6 +1239,10 @@ function updateControls() {
         lengthSection.style.display = "block";
         widthLabel.textContent = "Beads Per Row";
         lengthLabel.textContent = "Rows";
+    } else if (type === "tubular") {
+        lengthSection.style.display = "block";
+        widthLabel.textContent = "Starting Ring (Beads)";
+        lengthLabel.textContent = "Turns After Start";
     } else {
         lengthSection.style.display = "block";
         widthLabel.textContent = "Width";
@@ -974,12 +1251,47 @@ function updateControls() {
 }
 
 function handleGenerate() {
+    if(renderedType==="tubular"&&document.getElementById("patternType").value==="tubular"){
+        const w=Math.min(99,Math.max(3,parseInt(document.getElementById("widthInput").value)||9));
+        const l=Math.min(400,Math.max(1,parseInt(document.getElementById("lengthInput").value)||40));
+        const colors=Array.from(document.querySelectorAll(".bead"),b=>b.dataset.color||"#FFFFFF");
+        if(w!==renderedWidth&&colors.some(c=>c!=="#FFFFFF")&&!confirm("Changing the starting ring resets this design. Continue?")){
+            document.getElementById("widthInput").value=renderedWidth;
+            document.getElementById("lengthInput").value=renderedLength;return;
+        }
+        if(w===renderedWidth&&l<renderedLength&&!confirm("Shortening the rope removes the final turns. Continue?")){
+            document.getElementById("lengthInput").value=renderedLength;return;
+        }
+        const keep=w===renderedWidth;
+        document.getElementById("widthInput").value=w;
+        document.getElementById("lengthInput").value=l;
+        generatePattern();
+        if(keep)document.querySelectorAll(".bead").forEach((b,i)=>{if(colors[i]){b.dataset.color=colors[i];b.style.backgroundColor=colors[i];}});
+        undoStack=[];redoStack=[];updateBeadCount();savePattern();applyZoom();return;
+    }
+    undoStack=[];redoStack=[];
     generatePattern();
     savePattern();
     applyZoom();
 }
 
 function handlePatternChange() {
+    const type=document.getElementById("patternType").value;
+    if(type==="tubular"||renderedType==="tubular"){
+        const hasColors=Array.from(document.querySelectorAll(".bead")).some(b=>b.dataset.color&&b.dataset.color!=="#FFFFFF");
+        if((activeProjectId||hasColors)&&!confirm(activeProjectId?"Start a new stitch-type draft? Your named project stays saved.":"Changing stitch type replaces the current draft. Continue?")){
+            document.getElementById("patternType").value=renderedType;return;
+        }
+        if(activeProjectId){activeProjectId=null;projectStore();}
+        if(type==="tubular"){
+            document.getElementById("widthInput").value=9;
+            document.getElementById("lengthInput").value=40;
+        }else{
+            document.getElementById("widthInput").value=17;
+            document.getElementById("lengthInput").value=10;
+        }
+    }
+    undoStack=[];redoStack=[];
     updateControls();
     generatePattern();
     savePattern();
@@ -1033,6 +1345,7 @@ function testExport() {
 }
 
 buildPalette();
+tubularSetupPreview();
 updateControls();
 
 if (!loadPattern()) {
